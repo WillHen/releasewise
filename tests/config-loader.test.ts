@@ -142,6 +142,36 @@ describe('loadConfig', () => {
     expect(result.warnings[0]).toContain(LOCAL_CONFIG_FILENAME);
   });
 
+  it('warns when ai.temperature is set with the anthropic provider', () => {
+    writeFixture(
+      CONFIG_FILENAME,
+      JSON.stringify({ ai: { provider: 'anthropic' } }),
+    );
+    writeFixture(
+      LOCAL_CONFIG_FILENAME,
+      JSON.stringify({ ai: { temperature: 0.2 } }),
+    );
+    const result = loadConfig({ cwd: fixtureDir });
+    expect(result.warnings).toHaveLength(1);
+    expect(result.warnings[0]).toContain('ai.temperature is ignored');
+  });
+
+  it('does not warn about the default temperature with anthropic', () => {
+    writeFixture(
+      CONFIG_FILENAME,
+      JSON.stringify({ ai: { provider: 'anthropic' } }),
+    );
+    expect(loadConfig({ cwd: fixtureDir }).warnings).toEqual([]);
+  });
+
+  it('does not warn about ai.temperature for other providers', () => {
+    writeFixture(
+      CONFIG_FILENAME,
+      JSON.stringify({ ai: { provider: 'openai', temperature: 0.2 } }),
+    );
+    expect(loadConfig({ cwd: fixtureDir }).warnings).toEqual([]);
+  });
+
   it('walks up from a nested cwd to find the config', () => {
     writeFixture(
       CONFIG_FILENAME,
