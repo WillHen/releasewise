@@ -25,6 +25,51 @@ export interface GetProviderOptions {
   geminiClient?: GeminiClient;
 }
 
+/**
+ * Constructor options for the real Anthropic client.
+ *
+ * `ai.baseUrl` is forwarded so users routing through a private /
+ * approved Anthropic gateway (e.g. an internal proxy or a Bedrock-style
+ * endpoint mirror) can keep diffs inside their network boundary instead
+ * of hitting api.anthropic.com.
+ *
+ * @anthropic-ai/sdk >= 1.0 sends the key as `Authorization: Bearer`
+ * rather than `X-Api-Key`. api.anthropic.com accepts either, but a
+ * gateway may only read `X-Api-Key`, so when a custom base URL is set we
+ * keep sending the key there (and suppress `Authorization`) — the same
+ * wire format as SDK 0.x.
+ */
+export function anthropicClientOptions(
+  apiKey: string,
+  baseUrl: string | undefined,
+): ConstructorParameters<typeof Anthropic>[0] {
+  if (!baseUrl) return { apiKey };
+  return {
+    apiKey,
+    baseURL: baseUrl,
+    defaultHeaders: { 'X-Api-Key': apiKey, Authorization: null },
+  };
+}
+
+/**
+ * Constructor options for the real Gemini client.
+ *
+ * @google/genai 3.x defaults the Gemini Developer API to `v1`, where
+ * preview models and the `-latest` aliases are unavailable. Pin
+ * `v1beta` (the 2.x default) so every model that worked before still
+ * does.
+ */
+export function geminiClientOptions(
+  apiKey: string,
+  baseUrl: string | undefined,
+): ConstructorParameters<typeof GoogleGenAI>[0] {
+  return {
+    apiKey,
+    apiVersion: 'v1beta',
+    ...(baseUrl ? { httpOptions: { baseUrl } } : {}),
+  };
+}
+
 /** Groq's OpenAI-compatible API base URL. */
 const GROQ_BASE_URL = 'https://api.groq.com/openai/v1';
 
@@ -36,14 +81,9 @@ export function getProvider(opts: GetProviderOptions): AIProvider {
     case 'anthropic': {
       const client =
         opts.anthropicClient ??
-        (new Anthropic({
-          apiKey,
-          // Forward `ai.baseUrl` so users routing through a private /
-          // approved Anthropic gateway (e.g. an internal proxy or a
-          // Bedrock-style endpoint mirror) can keep diffs inside their
-          // network boundary instead of hitting api.anthropic.com.
-          ...(config.ai.baseUrl ? { baseURL: config.ai.baseUrl } : {}),
-        }) as unknown as AnthropicClient);
+        (new Anthropic(
+          anthropicClientOptions(apiKey, config.ai.baseUrl),
+        ) as unknown as AnthropicClient);
       return createAnthropicProvider({
         client,
         model: config.ai.model,
@@ -83,12 +123,8 @@ export function getProvider(opts: GetProviderOptions): AIProvider {
       // `client.generateContent(...)` call resolves to a real function.
       const client =
         opts.geminiClient ??
-        (new GoogleGenAI({
-          apiKey,
-          ...(config.ai.baseUrl
-            ? { httpOptions: { baseUrl: config.ai.baseUrl } }
-            : {}),
-        }).models as unknown as GeminiClient);
+        (new GoogleGenAI(geminiClientOptions(apiKey, config.ai.baseUrl))
+          .models as unknown as GeminiClient);
       return createGeminiProvider({
         client,
         model: config.ai.model,

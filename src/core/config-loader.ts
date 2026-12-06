@@ -178,6 +178,20 @@ export function loadConfig(opts: {
     throw new ConfigValidationError(source, parsed.error);
   }
 
+  // Anthropic's API (version 2026-10-21) rejects sampling parameters,
+  // so the adapter never sends temperature. Tell users who set one
+  // explicitly rather than silently dropping it.
+  const temperatureSet =
+    baseJson?.ai?.temperature !== undefined ||
+    localJson?.ai?.temperature !== undefined;
+  if (parsed.data.ai.provider === 'anthropic' && temperatureSet) {
+    warnings.push(
+      'ai.temperature is ignored for the anthropic provider: the Anthropic ' +
+        'API no longer accepts sampling parameters. Remove it to silence ' +
+        'this warning.',
+    );
+  }
+
   return {
     config: parsed.data,
     baseConfigPath,

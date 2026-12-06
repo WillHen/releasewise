@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'bun:test';
 
+import Anthropic from '@anthropic-ai/sdk';
 import { GoogleGenAI } from '@google/genai';
 
 import type { AnthropicClient } from '../src/core/ai/anthropic.ts';
 import type { GeminiClient } from '../src/core/ai/gemini.ts';
 import type { OpenAIClient } from '../src/core/ai/openai.ts';
-import { getProvider } from '../src/core/ai/provider.ts';
+import {
+  anthropicClientOptions,
+  geminiClientOptions,
+  getProvider,
+} from '../src/core/ai/provider.ts';
 import { defaultConfig, type Config } from '../src/core/config.ts';
 
 // --------- Fixtures ---------
@@ -216,5 +221,72 @@ describe('getProvider', () => {
     ).toBeUndefined();
     // The access the factory actually relies on must be callable.
     expect(typeof ai.models.generateContent).toBe('function');
+  });
+});
+
+// --------- Anthropic auth headers on the wire ---------
+
+/** Send one request through a real SDK client and capture its headers. */
+async function capturedAnthropicHeaders(
+  baseUrl: string | undefined,
+): Promise<Headers> {
+  let seen: Headers | null = null;
+  const client = new Anthropic({
+    ...anthropicClientOptions('sk-test', baseUrl),
+    maxRetries: 0,
+    fetch: async (_url: string | URL | Request, init?: RequestInit) => {
+      seen = new Headers(init?.headers);
+      return new Response(
+        JSON.stringify({
+          id: 'msg_1',
+          type: 'message',
+          role: 'assistant',
+          model: 'claude-sonnet-4-6',
+          content: [{ type: 'text', text: 'ok' }],
+          stop_reason: 'end_turn',
+          stop_sequence: null,
+          usage: { input_tokens: 1, output_tokens: 1 },
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      );
+    },
+  });
+  await client.messages.create({
+    model: 'claude-sonnet-4-6',
+    max_tokens: 1,
+    messages: [{ role: 'user', content: 'hi' }],
+  });
+  if (!seen) throw new Error('fetch was not called');
+  return seen;
+}
+
+describe('anthropicClientOptions', () => {
+  it('uses the SDK default Bearer auth without a custom baseUrl', async () => {
+    const h = await capturedAnthropicHeaders(undefined);
+    expect(h.get('authorization')).toBe('Bearer sk-test');
+    expect(h.get('x-api-key')).toBeNull();
+  });
+
+  it('sends only X-Api-Key to a custom gateway baseUrl', async () => {
+    const h = await capturedAnthropicHeaders('https://ai-gateway.internal');
+    expect(h.get('x-api-key')).toBe('sk-test');
+    expect(h.get('authorization')).toBeNull();
+  });
+});
+
+describe('geminiClientOptions', () => {
+  it('pins the v1beta API version (the @google/genai 2.x default)', () => {
+    expect(geminiClientOptions('k', undefined)).toEqual({
+      apiKey: 'k',
+      apiVersion: 'v1beta',
+    });
+  });
+
+  it('forwards a custom baseUrl via httpOptions', () => {
+    expect(geminiClientOptions('k', 'https://ai.internal')).toEqual({
+      apiKey: 'k',
+      apiVersion: 'v1beta',
+      httpOptions: { baseUrl: 'https://ai.internal' },
+    });
   });
 });

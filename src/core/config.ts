@@ -41,6 +41,10 @@ export const aiConfigSchema = z.object({
   model: z.string().min(1).default('claude-sonnet-4-6'),
   maxDiffTokens: z.number().int().positive().default(8000),
   maxOutputTokens: z.number().int().positive().default(2000),
+  /**
+   * Sampling temperature for OpenAI, Groq and Gemini. Ignored for
+   * Anthropic: API version 2026-10-21 rejects sampling parameters.
+   */
   temperature: z.number().min(0).max(2).default(0.4),
   /**
    * Raw API key. STRONGLY DISCOURAGED in the committed config — the loader

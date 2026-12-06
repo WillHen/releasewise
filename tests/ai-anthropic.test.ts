@@ -65,7 +65,7 @@ describe('createAnthropicProvider — metadata', () => {
 // --------- Request shape ---------
 
 describe('createAnthropicProvider — request shape', () => {
-  it('forwards system, user, model, temperature, and maxTokens', async () => {
+  it('forwards system, user, model, and maxTokens but not temperature', async () => {
     let seen: AnthropicMessageParams | null = null;
     const provider = createAnthropicProvider({
       client: fakeClient(async (params) => {
@@ -90,14 +90,15 @@ describe('createAnthropicProvider — request shape', () => {
     const p = seen as unknown as AnthropicMessageParams;
     expect(p.model).toBe('claude-haiku-4-5');
     expect(p.max_tokens).toBe(256);
-    expect(p.temperature).toBe(0.2);
+    // API version 2026-10-21 rejects sampling parameters.
+    expect('temperature' in p).toBe(false);
     expect(p.system).toBe('you write release notes');
     expect(p.messages).toEqual([
       { role: 'user', content: 'summarize these commits' },
     ]);
   });
 
-  it('applies defaults when maxTokens and temperature are omitted', async () => {
+  it('applies a default maxTokens when omitted', async () => {
     let seen: AnthropicMessageParams | null = null;
     const provider = createAnthropicProvider({
       client: fakeClient(async (params) => {
@@ -111,7 +112,7 @@ describe('createAnthropicProvider — request shape', () => {
 
     const p = seen as unknown as AnthropicMessageParams;
     expect(p.max_tokens).toBeGreaterThan(0);
-    expect(typeof p.temperature).toBe('number');
+    expect('temperature' in p).toBe(false);
   });
 });
 
