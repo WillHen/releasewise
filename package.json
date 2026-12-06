@@ -18,7 +18,7 @@
     "prepare": "bun run build",
     "build:binary": "bun build src/index.ts --compile --outfile=releasewise",
     "test": "bun test",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "node_modules/@typescript/native/bin/tsc --noEmit",
     "lint": "eslint src tests",
     "lint:fix": "eslint --fix src tests",
     "format": "prettier --write \"src/**/*.{ts,json}\" \"tests/**/*.ts\" \"*.{json,md}\"",
@@ -53,6 +53,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/bun": "latest",
+    "@typescript/native": "npm:typescript@^7.0.2",
     "eslint": "^10.16.0",
     "eslint-config-prettier": "^10.1.9",
     "globals": "^17.15.0",
