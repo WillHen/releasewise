@@ -11,6 +11,11 @@
  * (network errors, HTTP 429, HTTP 5xx) are retried; HTTP 4xx responses
  * other than 429 are treated as fatal and re-thrown immediately — a
  * 400 Bad Request is not going to become a 200 on the third try.
+ *
+ * `request.temperature` is deliberately NOT forwarded: API version
+ * 2026-10-21 (sent by @anthropic-ai/sdk >= 1.0) rejects `temperature`,
+ * `top_p` and `top_k` with a 400, so Claude always samples at its
+ * defaults. The setting still applies to the other providers.
  */
 import type { AIGenerationResult, AIProvider } from '../../types.ts';
 import { estimateTokens } from '../../utils/token-estimator.ts';
@@ -23,7 +28,6 @@ export interface AnthropicMessageParams {
   max_tokens: number;
   system?: string;
   messages: Array<{ role: 'user' | 'assistant'; content: string }>;
-  temperature?: number;
 }
 
 export interface AnthropicMessage {
@@ -50,8 +54,6 @@ export interface AnthropicAdapterOptions {
 
 /** Fallback cap when the caller doesn't pass `maxTokens`. */
 const DEFAULT_MAX_OUTPUT_TOKENS = 2048;
-/** Fallback temperature when the caller doesn't pass one. */
-const DEFAULT_TEMPERATURE = 0.4;
 
 export function createAnthropicProvider(
   opts: AnthropicAdapterOptions,
@@ -68,7 +70,6 @@ export function createAnthropicProvider(
         max_tokens: request.maxTokens ?? DEFAULT_MAX_OUTPUT_TOKENS,
         system: request.system,
         messages: [{ role: 'user', content: request.user }],
-        temperature: request.temperature ?? DEFAULT_TEMPERATURE,
       };
 
       // Test-supplied retry options override the default shouldRetry.
