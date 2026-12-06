@@ -51,6 +51,25 @@ export function anthropicClientOptions(
   };
 }
 
+/**
+ * Constructor options for the real Gemini client.
+ *
+ * @google/genai 3.x defaults the Gemini Developer API to `v1`, where
+ * preview models and the `-latest` aliases are unavailable. Pin
+ * `v1beta` (the 2.x default) so every model that worked before still
+ * does.
+ */
+export function geminiClientOptions(
+  apiKey: string,
+  baseUrl: string | undefined,
+): ConstructorParameters<typeof GoogleGenAI>[0] {
+  return {
+    apiKey,
+    apiVersion: 'v1beta',
+    ...(baseUrl ? { httpOptions: { baseUrl } } : {}),
+  };
+}
+
 /** Groq's OpenAI-compatible API base URL. */
 const GROQ_BASE_URL = 'https://api.groq.com/openai/v1';
 
@@ -104,12 +123,8 @@ export function getProvider(opts: GetProviderOptions): AIProvider {
       // `client.generateContent(...)` call resolves to a real function.
       const client =
         opts.geminiClient ??
-        (new GoogleGenAI({
-          apiKey,
-          ...(config.ai.baseUrl
-            ? { httpOptions: { baseUrl: config.ai.baseUrl } }
-            : {}),
-        }).models as unknown as GeminiClient);
+        (new GoogleGenAI(geminiClientOptions(apiKey, config.ai.baseUrl))
+          .models as unknown as GeminiClient);
       return createGeminiProvider({
         client,
         model: config.ai.model,

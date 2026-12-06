@@ -44,7 +44,7 @@
   "license": "MIT",
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",
-    "@google/genai": "^2.32.0",
+    "@google/genai": "^3.7.0",
     "citty": "^0.2.2",
     "openai": "^7.71.0",
     "picocolors": "^1.1.1",

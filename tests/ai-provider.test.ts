@@ -8,6 +8,7 @@ import type { GeminiClient } from '../src/core/ai/gemini.ts';
 import type { OpenAIClient } from '../src/core/ai/openai.ts';
 import {
   anthropicClientOptions,
+  geminiClientOptions,
   getProvider,
 } from '../src/core/ai/provider.ts';
 import { defaultConfig, type Config } from '../src/core/config.ts';
@@ -270,5 +271,22 @@ describe('anthropicClientOptions', () => {
     const h = await capturedAnthropicHeaders('https://ai-gateway.internal');
     expect(h.get('x-api-key')).toBe('sk-test');
     expect(h.get('authorization')).toBeNull();
+  });
+});
+
+describe('geminiClientOptions', () => {
+  it('pins the v1beta API version (the @google/genai 2.x default)', () => {
+    expect(geminiClientOptions('k', undefined)).toEqual({
+      apiKey: 'k',
+      apiVersion: 'v1beta',
+    });
+  });
+
+  it('forwards a custom baseUrl via httpOptions', () => {
+    expect(geminiClientOptions('k', 'https://ai.internal')).toEqual({
+      apiKey: 'k',
+      apiVersion: 'v1beta',
+      httpOptions: { baseUrl: 'https://ai.internal' },
+    });
   });
 });
